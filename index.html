@@ -223,7 +223,7 @@
       <div class="modal-body text-start">
         <ol class="numlist">
           <li>本院蒐集之個人資料（姓名、電話、身分證字號）僅用於掛號與醫療聯繫，不另作他用。</li>
-          <li>請於預約的門診結束前一小時到場報到（早診10:30前；午診16:00前；晚診20:00前），逾時視同放棄，會釋出名額給現場掛號。</li>
+          <li>請依各診別規定時間完成現場報到：早診10:30前、午診16:00前、晚診19:40前；約診請於門診結束前一小時報到。逾時視同放棄，會釋出名額給現場掛號。</li>
           <li>如需取消，請於前一日線上辦理；當日請以電話通知 (03) 515-2971。</li>
           <li>本院保留因醫療需求調整看診順序之權利。</li>
           <li>勾選同意表示理解並接受上述內容。</li>
@@ -241,7 +241,7 @@
 
 <script>
 /* ====== 基本設定 ====== */
-const API="https://script.google.com/macros/s/AKfycbyAgyDVOpuIvKvqKaxv_pM3sfd_XCUQnVRvfx7KUU5WSZVS08GHujfS52BCacbiAd4/exec";
+const API="https://script.google.com/macros/s/AKfycbyxTrB2LG6VYjZBPDpNVBhXsBdk8tceOdsX7E49yXCvZWlv9lkKSsAmeZyABea7oBtk/exec";
 const RECAPTCHA_SITE_KEY="6LdqprArAAAAACpuAXemZUH3KNER1t1iw07YjGHu";
 const AES_KEY="A2x5fT9qR7nC1vB8mK3pZ6sD4uH0yW2j";
 const API_TIMEOUT=15000;
@@ -397,6 +397,7 @@ const NOW=new Date();
 const TODAY_KEY=ymd(NOW);
 const TODAY_START=new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate());
 let WINDOW_MIN=null,WINDOW_MAX=null; 
+let currentCalendarDays={};
 
 /* 現在時間 */
 function fmtNowLabel(){
@@ -570,6 +571,7 @@ function chooseDefaultSlot(slots){
 }
 
 function hydrateRollingCalendar(dayMap){
+  currentCalendarDays=dayMap;
   if(!WINDOW_MIN || !WINDOW_MAX){
     $days.innerHTML='';
     return;
@@ -586,7 +588,7 @@ function hydrateRollingCalendar(dayMap){
     if(meta.stop===true){
       const closedType = meta.closedType === '休診' ? '休診' : '停診';
       const cls = closedType === '休診' ? 'rest' : 'stop';
-      inner+=`<div class="meta"><span class="pill ${cls}">${shortSlotLabel(closedType)}</span></div>`;
+      inner+=`<div class="meta"><span class="pill ${cls}">${closedType === '休診' ? closedType : shortSlotLabel(closedType)}</span></div>`;
     }else if(meta.closed===true || meta.rest===true || meta.off===true){
       inner+=`<div class="meta"><span class="pill full">${shortSlotLabel('休診')}</span></div>`;
     }else{
@@ -830,6 +832,7 @@ $('submitBtn').addEventListener('click',async(e)=>{
            receipt,
            date:r.data.date||d,
            slot:r.data.slot||s,
+           time:r.data.time||(currentCalendarDays[d]?.slots||[]).find(x=>slotLabel(x)===s)?.time||'',
            name:r.data.name||n,
            num:r.data.num||'',
            submittedAt:r.data.submittedAt||''
