@@ -52,7 +52,7 @@
 
 <script>
 /* ===== 常數（正式模式會用到） ===== */
-const API = "https://script.google.com/macros/s/AKfycbyAgyDVOpuIvKvqKaxv_pM3sfd_XCUQnVRvfx7KUU5WSZVS08GHujfS52BCacbiAd4/exec";
+const API = "https://script.google.com/macros/s/AKfycbyxTrB2LG6VYjZBPDpNVBhXsBdk8tceOdsX7E49yXCvZWlv9lkKSsAmeZyABea7oBtk/exec";
 const AES_KEY = "A2x5fT9qR7nC1vB8mK3pZ6sD4uH0yW2j";
 
 function getClientId(){
@@ -84,7 +84,7 @@ function guessTime(slot){
   if(!slot) return '';
   if(slot.includes('早')) return '08:30~11:30';
   if(slot.includes('午')) return '14:00~17:00';
-  if(slot.includes('晚')) return '18:00~20:30';
+  if(slot.includes('晚')) return '17:30~20:30';
   if(slot.includes('約')) return '09:00~12:00';
   return '';
 }
@@ -100,8 +100,8 @@ function slotCheckinText(slot){
   if(!slot) return '';
   if(slot.includes('早')) return '早診請在 10:30 前報到';
   if(slot.includes('午')) return '午診請在 16:00 前報到';
-  if(slot.includes('晚')) return '晚診請在 20:00 前報到';
-  if(slot.includes('約')) return '約診請於門診結束前一小時前報到';
+  if(slot.includes('晚')) return '晚診請在 19:40 前報到';
+  if(slot.includes('約')) return '約診請於門診結束前一小時報到';
   return '';
 }
 function aesDec(v){
@@ -216,6 +216,22 @@ const shareBtn  = document.getElementById('shareBtn');
         num    = d.num || '';
         submittedAt = d.submittedAt || '';
       }
+      // detail 未提供時段時，使用既有 API 取得該日規則，保留臨時異動時間。
+      if(!time && ymd && slot){
+        const controller = new AbortController();
+        const timeout = setTimeout(()=>controller.abort(), 10000);
+        try{
+          const slotsUrl = new URL(API);
+          slotsUrl.searchParams.set('action','getSlots');
+          slotsUrl.searchParams.set('date',ymd);
+          slotsUrl.searchParams.set('peek','1');
+          const r = await fetch(slotsUrl.href, {signal:controller.signal});
+          const data = await r.json();
+          const slots = Array.isArray(data) ? data : (Array.isArray(data?.slots) ? data.slots : []);
+          const matched = slots.find(x=>x.label===slot);
+          time = matched?.time || matched?.timeRange || '';
+        }catch(_){}finally{ clearTimeout(timeout); }
+      }
       if(!time) time = guessTime(slot);
     }
 
@@ -235,7 +251,7 @@ const shareBtn  = document.getElementById('shareBtn');
 ${ymd} 星期${wk}（${slot}） ${time} ${docTxt}
 姓名：${name}，號碼：${num} 號
 
-🔺請於門診結束前一小時前完成報到。`;
+🔺${note || '請依預約診別規定時間完成現場報到'}。`;
     shareBtn.onclick = async ()=>{
       try{
         if(navigator.share) await navigator.share({ text: shareText });
