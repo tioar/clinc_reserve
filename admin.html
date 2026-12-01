@@ -246,7 +246,7 @@
         <div class="row g-2 align-items-center mt-1">
           <div class="col-12 col-md-3"><span class="tag tag-night"></span><strong>晚診上限</strong></div>
           <div class="col-6 col-md-3"><input id="neNightLimit" value="10" type="number" class="form-control" placeholder="上限"></div>
-          <div class="col-6 col-md-6"><input id="neNightTime"  value=""   class="form-control" placeholder="晚診時段，例如 18:00~20:30"></div>
+          <div class="col-6 col-md-6"><input id="neNightTime"  value=""   class="form-control" placeholder="晚診時段，例如 17:30~20:30"></div>
         </div>
 
         <!-- 約診 -->
@@ -373,7 +373,7 @@
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script>
 /* ===== API 與共用 ===== */
-const API = "https://script.google.com/macros/s/AKfycbyAgyDVOpuIvKvqKaxv_pM3sfd_XCUQnVRvfx7KUU5WSZVS08GHujfS52BCacbiAd4/exec";
+const API = "https://script.google.com/macros/s/AKfycbyxTrB2LG6VYjZBPDpNVBhXsBdk8tceOdsX7E49yXCvZWlv9lkKSsAmeZyABea7oBtk/exec";
 let ADMIN_TOKEN = sessionStorage.getItem('ADMIN_TOKEN')||"";
 
 function getClientId(){
