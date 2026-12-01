@@ -46,7 +46,7 @@
 
   <div class="note-bubble query-notice">
     <p>🔸 線上取消預約的截止時間為門診前一天；門診當天請改以電話取消，診所電話 (03) 515-2971。</p>
-    <p>🔸 請於 <span class="notice-pill notice-early">早診10:30前</span>；<span class="notice-pill notice-noon">午診16:00前</span>；<span class="notice-pill notice-night">晚診20:00前</span>；<span class="notice-pill notice-appt">約診為門診結束前一小時</span> 到現場報到，逾時視同放棄，會釋出名額給現場掛號。</p>
+    <p>🔸 請依各診別規定時間完成現場報到：<span class="notice-pill notice-early">早診10:30前</span>、<span class="notice-pill notice-noon">午診16:00前</span>、<span class="notice-pill notice-night">晚診19:40前</span>；<span class="notice-pill notice-appt">約診請於門診結束前一小時報到</span>。逾時視同放棄，會釋出名額給現場掛號。</p>
   </div>
 
   <div id="normalBox">
@@ -76,7 +76,7 @@
 
 <script>
 /* ====== 基本設定 ====== */
-const API="https://script.google.com/macros/s/AKfycbyAgyDVOpuIvKvqKaxv_pM3sfd_XCUQnVRvfx7KUU5WSZVS08GHujfS52BCacbiAd4/exec";
+const API="https://script.google.com/macros/s/AKfycbyxTrB2LG6VYjZBPDpNVBhXsBdk8tceOdsX7E49yXCvZWlv9lkKSsAmeZyABea7oBtk/exec";
 const RECAPTCHA_SITE_KEY="6LdqprArAAAAACpuAXemZUH3KNER1t1iw07YjGHu";
 
 function getClientId(){
@@ -148,7 +148,7 @@ function guessTime(slot){
   if(!slot) return '';
   if(slot.includes('早')) return '08:30~11:30';
   if(slot.includes('午')) return '14:00~17:00';
-  if(slot.includes('晚')) return '18:00~20:30';
+  if(slot.includes('晚')) return '17:30~20:30';
   if(slot.includes('約診')) return '09:00~12:00';
   return '';
 }
