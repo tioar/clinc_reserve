@@ -122,6 +122,14 @@
 #visitDialog form button{margin:0;padding:.6rem .25rem;font-size:1rem;font-weight:700;line-height:1.4;min-width:0;height:auto}
 #visitDialog button[value="back"]{border:1px solid #8999ad;color:#344d68;background:#fff}
 #visitDialog button{width:100%;margin-top:.65rem;min-height:46px}
+#bookingFeedback{width:min(92vw,25rem);padding:1.5rem 1.25rem;border:0;border-radius:16px;text-align:center;color:#233449}
+#bookingFeedback::backdrop{background:rgba(20,35,52,.54)}
+#feedbackTitle{font-size:1.28rem;font-weight:900;color:#ae2525;line-height:1.55;margin:0;text-wrap:balance}
+#feedbackDetail{font-size:1.05rem;margin:.75rem 0 0;line-height:1.6}
+#bookingFeedback [hidden]{display:none!important}
+#bookingFeedback .action-btn{display:flex;align-items:center;justify-content:center;width:100%;margin-top:1.2rem;min-height:48px;text-decoration:none}
+#feedbackClose.query-close{color:#445877;background:white;border:1px solid #8999ad;margin-top:.7rem}
+#submitBtn.needs-pick{background:#687682!important;color:white}
 </style>
 </head>
 <body>
@@ -210,6 +218,12 @@
   </div>
 </div>
 
+<dialog id="bookingFeedback" aria-labelledby="feedbackTitle" aria-describedby="feedbackDetail">
+  <h2 id="feedbackTitle"></h2>
+  <p id="feedbackDetail"></p>
+  <a class="action-btn primary-action-btn" id="feedbackQuery" href="query.html" hidden>預約查詢</a>
+  <button type="button" class="action-btn primary-action-btn" id="feedbackClose">返回修改</button>
+</dialog>
 <dialog id="visitDialog" aria-labelledby="visitTitle" aria-describedby="compareToday compareVisit">
   <h2 id="visitTitle">確認看診日期</h2>
   <div id="compareToday"></div>
@@ -451,7 +465,8 @@ function validPick(key,label){
 function syncVisit(){
   const d=$('date').value,s=$('slot').value,valid=validPick(d,s);
   $('visitSummary').textContent=valid?'預約看診日：'+visitLabel(d,s):'請先選擇看診日期及診別';
-  $('submitBtn').disabled=submitting || !valid;
+  $('submitBtn').disabled=submitting;
+  $('submitBtn').classList.toggle('needs-pick',!valid);
 }
 function updateToday(){
   $('nowTime').innerHTML='今天是 '+fullDate(taipeiToday())+'<strong>當天無法線上預約。</strong>';
@@ -790,11 +805,7 @@ $('phone').addEventListener('input', e=>{
     }
 
     const norm = normalizeBirthdayInput(raw);
-    if (!norm) {
-      alert('出生年月日格式不正確，請輸入：「西元」年月日例如 19901120；或「民國」年月日例如 720309、1120101。');
-      // 不再自動 focus，避免一直跳出視窗
-      return;
-    }
+    if (!norm) return; // 送出時統一提示，避免失焦和送出連續彈窗。
 
     // 成功才格式化顯示
     input.value = norm.display; // yyyy/mm/dd
@@ -802,6 +813,38 @@ $('phone').addEventListener('input', e=>{
   });
 })();
 
+function bookingNotice(title,detail='',target=null,query=false){
+  const dlg=$('bookingFeedback'),close=$('feedbackClose'),link=$('feedbackQuery');
+  if(dlg.open) return;
+  const goBack=()=>{
+    if(!target) return;
+    const el=$(target);
+    if(target==='days'||target==='dayPanel') el.tabIndex=-1;
+    el.focus({preventScroll:true});
+    el.scrollIntoView({block:'center'});
+  };
+  if(!dlg.showModal){
+    const message=title+'\n'+detail;
+    if(query){if(confirm(message+'\n前往預約查詢？')) location.assign('query.html');}
+    else alert(message);
+    goBack(); return;
+  }
+  $('feedbackTitle').textContent=title;
+  $('feedbackDetail').textContent=detail;
+  $('feedbackDetail').hidden=!detail;
+  link.hidden=!query;
+  close.textContent=query?'關閉':target==='days'?'選擇日期':target==='dayPanel'?'選擇診別':target?'返回修改':'知道了';
+  close.classList.toggle('query-close',query);
+  close.onclick=()=>dlg.close();
+  dlg.addEventListener('close',goBack,{once:true});
+  dlg.showModal();
+}
+function submitProblem(data){
+  if(data?.error==='duplicate') return bookingNotice('您已預約該日期及診別，無須重複預約。','請點選下方按鈕確認您的預約資料。',null,true);
+  if(data?.error==='robot') return bookingNotice('未能完成人機驗證。','如果剛才已送出過預約，請先查詢預約紀錄。若查無紀錄，請重新整理頁面再試。',null,true);
+  if(data?.error==='slow_down') return bookingNotice('您剛剛已送出過申請。','請先查詢預約紀錄，若查無紀錄，請稍候再試。',null,true);
+  return bookingNotice(data?.message||'目前無法確認預約結果。','請先查詢預約紀錄，避免重複送出。',null,true);
+}
 /* 送出 */
 let submitting=false;
 updateToday();
@@ -820,34 +863,25 @@ $('submitBtn').addEventListener('click',async(e)=>{
 
   $('idnum').value = id;
 
-  if(!d||!s||!n||!rawBirthday||!id||!phRaw||!ag){
-    alert('資料未填寫完整，請檢查後重試');
-    return;
+  if(!d || !s){
+    if($days.querySelector('.day.selected') && $panel.querySelector('.tile.selectable'))
+      return bookingNotice('尚未選擇診別。','請點選您要預約的診別。','dayPanel');
+    return bookingNotice('尚未選擇看診日期。','請在月曆上點選看診日期及診別。','days');
   }
-
-  // 解析生日（支援民國年），轉 iso yyyy-mm-dd
-  const bNorm = normalizeBirthdayInput(rawBirthday);
-  if (!bNorm) {
-    alert('出生年月日格式不正確，請輸入「西元」年月日，例如 19901120；或「民國」年月日，例如 720309。');
-    $('birthday').focus();
-    return;
-  }
-  // 顯示欄位統一成 yyyy/mm/dd
-  $('birthday').value = bNorm.display;
-
+  if(!validPick(d,s)) return bookingNotice('此診別目前無法預約。','請重新選擇看診日期及診別。','days');
+  if(!n) return bookingNotice('尚未填寫姓名。','','name');
+  if(!rawBirthday) return bookingNotice('尚未填寫出生年月日。','','birthday');
+  const bNorm=normalizeBirthdayInput(rawBirthday);
+  if(!bNorm) return bookingNotice('出生年月日格式不正確。','請輸入西元年月日，例如 19901120，或民國年月日，例如 720309。','birthday');
+  $('birthday').value=bNorm.display;
   const age=Math.floor((Date.now()-bNorm.date.getTime())/31536000000);
-  if(age<0||age>150){
-    alert('出生年月日不合理，請檢查後重試');
-    return;
-  }
-
-  if(!validateTaiwanIdCore(id)){
-    alert('身份證字號驗證錯誤，請檢查是否有全形數字或多餘空白'); 
-    return; 
-  }
-
-  const ph = onlyDigits(phRaw);
-  if(!/^\d{10}$/.test(ph)){ alert('聯絡電話字數錯誤，請檢查後重試'); return; }
+  if(age<0||age>150) return bookingNotice('出生年月日超出有效範圍。','請確認出生年份、月份和日期。','birthday');
+  if(!rawId.trim()) return bookingNotice('尚未填寫身分證字號。','','idnum');
+  if(!validateTaiwanIdCore(id)) return bookingNotice('身分證字號不正確。','請核對開頭的英文字母及後面 9 碼數字。','idnum');
+  if(!phRaw) return bookingNotice('尚未填寫聯絡電話。','','phone');
+  const ph=onlyDigits(phRaw);
+  if(!/^\d{10}$/.test(ph)) return bookingNotice('聯絡電話須為 10 碼數字。','請確認電話號碼是否完整。','phone');
+  if(!ag) return bookingNotice('尚未勾選「預約須知」。','請先閱讀預約須知，確認同意後再勾選。','agree');
 
   try{
     if(!validPick(d,s)) return;
@@ -885,7 +919,7 @@ $('submitBtn').addEventListener('click',async(e)=>{
         $days.innerHTML='';
         await bootRollingCalendar();
         $days.scrollIntoView({block:'center'});
-      }else alert(r.data?.message||'送出失敗，請稍後再試一次');
+      }else submitProblem(r.data);
       return;
     }
     const idFromApi=r?.data?.id||r?.data?.Id||r?.data?.bookingId||r?.data?.data?.id;
@@ -905,7 +939,7 @@ $('submitBtn').addEventListener('click',async(e)=>{
     const baseDir=new URL('.',location.href), successUrl=new URL('success.html',baseDir);
     successUrl.searchParams.set('cipher',aesEnc({id:idFromApi,receipt}));
     location.assign(successUrl.href);
-  }catch(err){ console.error(err); alert('送出失敗，請稍後再試'); }
+  }catch(err){ console.error(err); submitProblem(null); }
   finally{ submitting=false; syncVisit(); hideMask(); }
 });
 
