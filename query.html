@@ -4,230 +4,140 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>陳萬龍診所門診預約查詢/取消</title>
-
 <link rel="icon" type="image/png" href="favicon.png">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-
-<!-- 備援：近似楷體（讓沒裝 woff2 也較一致） -->
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
-/* 注意事項分段與時間膠囊：僅作用於此區塊 */
 .note-bubble.query-notice > p{margin:0;line-height:1.8}
 .note-bubble.query-notice > p + p{margin-top:8px}
-.note-bubble.query-notice .notice-pill{
-  display:inline-block;max-width:100%;vertical-align:baseline;
-  padding:2px 10px;margin:2px 0;border-radius:999px;
-  font-size:inherit;font-weight:700;line-height:1.5;
-  white-space:normal;overflow-wrap:anywhere;
-}
+.note-bubble.query-notice .notice-pill{display:inline-block;max-width:100%;vertical-align:baseline;padding:2px 10px;margin:2px 0;border-radius:999px;font-size:inherit;font-weight:700;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
 .note-bubble.query-notice .notice-early{background:#e7f2ea;color:#236343}
 .note-bubble.query-notice .notice-noon{background:#fff2df;color:#995015}
 .note-bubble.query-notice .notice-night{background:#e7f0fb;color:#245a9c}
 .note-bubble.query-notice .notice-appt{background:#f9e7ee;color:#a13768}
-
 </style>
 </head>
 <body>
-<!-- 等待遮罩（轉圈圈） -->
-<div id="ing" class="loading-overlay">
-  <span class="spinner-bars" aria-hidden="true">
-    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-  </span>
-  <div id="ingText" class="loading-text">處理中，請稍候</div>
-</div>
-
+<div id="ing" class="loading-overlay" style="display:none">
+<span class="spinner-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+<div id="ingText" class="loading-text">處理中，請稍候</div></div>
 <div class="cardish">
-  <div class="header">
-    <div class="logo">＋</div>
-    <h1 class="page-title brand-title">陳萬龍診所門診預約查詢/取消</h1>
-  </div>
-
-  <div class="note-bubble query-notice">
-    <p>🔸 線上取消預約的截止時間為門診前一天；門診當天請改以電話取消，診所電話 (03) 515-2971。</p>
-    <p>🔸 請依各診別規定時間完成現場報到：<span class="notice-pill notice-early">早診10:30前</span>、<span class="notice-pill notice-noon">午診16:00前</span>、<span class="notice-pill notice-night">晚診19:40前</span>；<span class="notice-pill notice-appt">約診請於門診結束前一小時報到</span>。逾時視同放棄，會釋出名額給現場掛號。</p>
-  </div>
-
-  <div id="normalBox">
-    <div class="mb-3">
-      <label class="form-label">身分證字號 *</label>
-      <input type="text" id="pid" class="form-control text-uppercase-field"
-             placeholder="例如：A123456789" maxlength="10" autocomplete="off"
-             autocapitalize="characters">
-    </div>
-    <div class="query-actions">
-      <button id="btnQuery" class="query-action-btn query-submit-btn">查詢</button>
-      <a href="index.html" class="query-action-btn query-link-btn">返回預約首頁</a>
-    </div>
-  </div>
-
-  <div id="result" class="is-hidden">
-    <div class="list-head">
-      <div>日期</div><div>星期</div><div>診別</div><div>時間</div><div>姓名</div><div>號碼</div><div>操作</div>
-    </div>
-    <div id="list"></div>
-    <div id="hint" class="text-muted mt-2 is-hidden">（僅顯示未取消的預約）</div>
-  </div>
+<div class="header"><div class="logo">＋</div><h1 class="page-title brand-title">陳萬龍診所門診預約查詢/取消</h1></div>
+<div class="note-bubble query-notice">
+<p>🔸 線上取消預約的截止時間為門診前一天；門診當天請改以電話取消，診所電話 (03) 515-2971。</p>
+<p>🔸 請依各診別規定時間完成現場報到：<span class="notice-pill notice-early">早診10:30前</span>、<span class="notice-pill notice-noon">午診16:00前</span>、<span class="notice-pill notice-night">晚診19:40前</span>；<span class="notice-pill notice-appt">約診請於門診結束前一小時報到</span>。逾時視同放棄，會釋出名額給現場掛號。</p>
 </div>
-
-<!-- reCAPTCHA v3（保持你的 SITE KEY） -->
-<script src="https://script.google.com/macros/s/AKfycbyf-FRCdevaR-lFwSycTRz2wl3U5wqFlZBS7YX7ihaqbZ0bq2fZl93XGolvKcU2NXDE/exec"></script>
-
+<div id="normalBox">
+<div class="mb-3"><label for="pid" class="form-label">身分證字號 *</label>
+<input type="text" id="pid" class="form-control text-uppercase-field" placeholder="例如：A123456789" maxlength="10" autocomplete="off" autocapitalize="characters"></div>
+<div class="query-actions"><button id="btnQuery" class="query-action-btn query-submit-btn">查詢</button>
+<a href="index.html" class="query-action-btn query-link-btn">返回預約首頁</a></div></div>
+<div id="result" class="is-hidden" aria-live="polite">
+<div class="list-head"><div>日期</div><div>星期</div><div>診別</div><div>時間</div><div>姓名</div><div>號碼</div><div>操作</div></div>
+<div id="list"></div><div id="hint" class="text-muted mt-2 is-hidden">（僅顯示未取消的預約）</div>
+</div></div>
 <script>
-/* ====== 基本設定 ====== */
-const API="https://script.google.com/macros/s/AKfycbxjFXduSaNyjt8AOiv_IaeHE6ZgJyeTkqA3lrp-1nt8oFg3W9d3JzKPbxsjjTaqRqNm/exec";
+const API="https://script.google.com/macros/s/AKfycbyf-FRCdevaR-lFwSycTRz2wl3U5wqFlZBS7YX7ihaqbZ0bq2fZl93XGolvKcU2NXDE/exec";
 const RECAPTCHA_SITE_KEY="6LdqprArAAAAACpuAXemZUH3KNER1t1iw07YjGHu";
-
-function getClientId(){
-  const k='clientId';
-  let v=localStorage.getItem(k);
-  if(!v){
-    v=(window.crypto && crypto.randomUUID)?crypto.randomUUID():('cid-'+Math.random().toString(16).slice(2)+Date.now().toString(16));
-    localStorage.setItem(k,v);
-  }
-  return v;
+const el=id=>document.getElementById(id);
+const pidField=el('pid'),list=el('list'),result=el('result'),btn=el('btnQuery');
+let busy=false;
+function loading(msg){
+  busy=!!msg;
+  btn.disabled=pidField.disabled=busy;
+  el('ingText').textContent=msg||'';
+  el('ing').style.display=busy?'flex':'none';
 }
-function getUA(){ return navigator.userAgent || ''; }
-function withClient(params){ return Object.assign({ clientId:getClientId(), ua:getUA() }, params||{}); }
-
-/* ====== 小工具 ====== */
-function normalizeTaiwanId(raw){
-  if(raw==null) return "";
-  let s = String(raw).trim().normalize('NFKC'); // 全形→半形
-  s = s.replace(/\s+/g,'');                      // 去空白
-  s = s.toUpperCase();
-  return s;
-}
-
-/* ====== 轉圈控制 ====== */
-const $ing = document.getElementById('ing');
-const $ingText = document.getElementById('ingText');
-function showing(txt){ $ing.style.display='flex'; $ingText.textContent = txt || '處理中，請稍候'; }
-function hideing(){ $ing.style.display='none'; }
-
-/* ====== reCAPTCHA ====== */
-function recaptchaToken(action){
-  return new Promise((resolve)=>{
-    if(!RECAPTCHA_SITE_KEY){ resolve(''); return; }
-    grecaptcha.ready(()=>{
-      grecaptcha.execute(RECAPTCHA_SITE_KEY,{action:action||'query'})
-        .then(resolve).catch(()=>resolve(''));
+function clearRows(){list.replaceChildren();result.classList.add('is-hidden');}
+function normalize(v){return v.normalize('NFKC').replace(/\s/g,'').toUpperCase();}
+pidField.addEventListener('input',()=>{
+  clearRows();
+  const pos=pidField.selectionStart;
+  pidField.value=normalize(pidField.value);
+  pidField.setSelectionRange(pos,pos);
+});
+let scriptPromise;
+function token(action){
+  if(!scriptPromise){
+    scriptPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://www.google.com/recaptcha/api.js?render='+encodeURIComponent(RECAPTCHA_SITE_KEY);
+      script.onload=()=>window.grecaptcha?.ready?window.grecaptcha.ready(resolve):reject();
+      script.onerror=()=>reject();
+      document.head.appendChild(script);
     });
+  }
+  return new Promise((resolve,reject)=>{
+    const fail=()=>reject(new Error('verify'));
+    const timer=setTimeout(fail,15000);
+    scriptPromise.then(()=>window.grecaptcha.execute(RECAPTCHA_SITE_KEY,{action}))
+      .then(t=>t?resolve(t):fail()).catch(fail).finally(()=>clearTimeout(timer));
   });
 }
-
-/* ====== DOM ====== */
-const $pid  = document.getElementById('pid');
-const $btn  = document.getElementById('btnQuery');
-const $res  = document.getElementById('result');
-const $list = document.getElementById('list');
-const $hint = document.getElementById('hint');
-
-/* 讓輸入即時轉大寫（不影響游標位置） */
-$pid.addEventListener('input', e=>{
-  const el=e.target, s=el.selectionStart, epos=el.selectionEnd;
-  const up=el.value.toUpperCase();
-  if(el.value!==up){ el.value=up; try{el.setSelectionRange(s,epos);}catch(_){ } }
-});
-
-/* ====== 對應欄位與顯示 ====== */
-function slotKey(label){
-  if(!label) return '';
-  if(label.includes('早')) return 'early';
-  if(label.includes('午')) return 'noon';
-  if(label.includes('晚')) return 'night';
-  if(label.includes('約診')) return 'appt';
-  return '';
+async function request(action,pid,id){
+  const recaptchaToken=await token(action);
+  const body=new URLSearchParams({action,idnum:pid,recaptchaToken});
+  if(id!=null) body.set('id',String(id));
+  const r=await axios.post(API,body,{timeout:25000});
+  let data=r.data;
+  if(typeof data==='string'){try{data=JSON.parse(data)}catch{throw Error('format')}}
+  if(data?.error==='robot') throw Error('robot');
+  if(!data||typeof data!=='object') throw Error('format');
+  return data;
 }
-function weekday(ymd){
-  const d = new Date(ymd+'T09:00:00+08:00');
-  return ['日','一','二','三','四','五','六'][d.getDay()];
+function report(e,cancel=false){
+  if(e.message==='verify') return alert('無法完成人機驗證，請重新整理頁面後再試。');
+  if(e.message==='robot') return alert('人機驗證未通過，請稍後再試。');
+  if(cancel) return alert('尚未確認取消結果，請重新查詢預約紀錄。');
+  alert(e.message==='format'?'查詢服務回傳異常，請聯絡診所。':'無法連線至查詢服務，請稍後再試。');
 }
-function guessTime(slot){
-  if(!slot) return '';
-  if(slot.includes('早')) return '08:30~11:30';
-  if(slot.includes('午')) return '14:00~17:00';
-  if(slot.includes('晚')) return '17:30~20:30';
-  if(slot.includes('約診')) return '09:00~12:00';
-  return '';
-}
-
 function appendRow(item,pid){
-  const ymd=item.date||'', w=weekday(ymd), t=item.time||guessTime(item.slot)||'';
-
-  /* ✅ 重點：兼容多種欄位名稱 */
-  const seatNo = item.num ?? item.number ?? item.no ?? item.No ?? '-';
-
-  /* 是否可取消：兼容 canCancel / cancelable */
-  const disableCancel = !(item.canCancel ?? item.cancelable ?? false);
-
-  const key = slotKey(item.slot||'');
   const row=document.createElement('div');
-  row.className='list-row '+(key?('row-'+key):'');
-
-  row.innerHTML = `
-    <div>${ymd||'-'}</div>
-    <div>週${w||'-'}</div>
-    <div>${item.slot||'-'}</div>
-    <div>${t||'-'}</div>
-    <div>${item.name||'-'}</div>
-    <div>${seatNo}</div>
-    <div>
-      <button class="btn btn-cancel btn-sm" ${disableCancel?'disabled':''}>取消</button>
-    </div>`;
-  row.querySelector('.btn-cancel').onclick = () => { if(!disableCancel) cancelBooking(item.id, pid); };
-  $list.appendChild(row);
+  const slot=String(item.slot||'');
+  const key=slot.includes('早')?'early':slot.includes('午')?'noon':slot.includes('晚')?'night':slot.includes('約診')?'appt':'';
+  row.className='list-row'+(key?' row-'+key:'');
+  const times={early:'08:30~11:30',noon:'14:00~17:00',night:'17:30~20:30',appt:'09:00~12:00'};
+  const weekday='日一二三四五六'[new Date(item.date+'T00:00:00Z').getUTCDay()];
+  for(const value of [item.date,'週'+(weekday||'-'),slot,item.time||times[key],item.name,item.num??item.number??item.no??item.No]){
+    const cell=document.createElement('div');
+    cell.textContent=value??'-';row.appendChild(cell);
+  }
+  const cell=document.createElement('div'),button=document.createElement('button');
+  button.className='btn btn-cancel btn-sm';button.textContent='取消';
+  button.disabled=!(item.canCancel??item.cancelable??false)||!Number.isInteger(Number(item.id))||Number(item.id)<2;
+  button.onclick=()=>{if(!button.disabled)cancelBooking(item,pid)};
+  cell.appendChild(button);row.appendChild(cell);list.appendChild(row);
 }
-
-/* ====== 行為：查詢＆取消 ====== */
 async function queryByPid(){
-  const pid = normalizeTaiwanId($pid.value);
-  if(!/^[A-Z][12]\d{8}$/.test(pid)){ alert('請輸入正確的身分證字號'); return; }
-  showing('查詢中，請稍候');
+  if(busy)return;
+  clearRows();
+  const pid=normalize(pidField.value);
+  if(!/^[A-Z][12]\d{8}$/.test(pid)){alert('請輸入正確的身分證字號');pidField.focus();return;}
+  loading('查詢中，請稍候');
   try{
-    const token = await recaptchaToken('queryByPid');
-    const r = await axios.get(API,{ params:{ action:'queryByPid', idnum: pid, recaptchaToken: token, t: Date.now() }});
-    const payload = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data;
-
-    if(payload && payload.error === 'robot'){ alert('驗證未通過，請重試。'); return; }
-
-    const rows = Array.isArray(payload?.items) ? payload.items.filter(x => !x.cancelled) : [];
-    $list.innerHTML = ''; $res.style.display='block';
-    if(rows.length===0){ $hint.style.display='none'; $list.innerHTML='<div class="text-muted">查無未取消預約</div>'; return; }
-    $hint.style.display='block'; rows.forEach(item => appendRow(item,pid));
-  }catch(e){ console.error(e); alert('查詢失敗，請稍後再試'); }
-  finally{ hideing(); }
+    const data=await request('queryByPid',pid);
+    if(data.error||data.ok===false||!Array.isArray(data.items))throw Error('format');
+    const rows=data.items.filter(x=>!x.cancelled);
+    rows.forEach(item=>appendRow(item,pid));
+    if(!rows.length)list.innerHTML='<div class="text-muted">查無未取消預約</div>';
+    el('hint').classList.toggle('is-hidden',!rows.length);
+    result.classList.remove('is-hidden');
+  }catch(e){report(e)}finally{loading('')}
 }
-
-async function cancelBooking(rowId, pid){
-  if(!confirm(`確認取消這筆預約？`)) return;
-  showing('取消中，請稍候');
+async function cancelBooking(item,pid){
+  if(busy||normalize(pidField.value)!==pid||!confirm('確認取消 '+item.date+' '+item.slot+' 的預約？'))return;
+  loading('取消中，請稍候');
   try{
-    const token = await recaptchaToken('cancel');
-    const resp = await axios.get(API,{
-      params:{ action:'cancel', id:rowId, idnum:pid, recaptchaToken:token, t:Date.now() }
-    });
-
-    if(resp.data && resp.data.error === 'robot'){ alert('驗證未通過，請重試。'); return; }
-
-    if(resp.data && (resp.data.ok||resp.data.success)){
-      alert(resp.data.message||'已取消該筆預約。');
-      await queryByPid();
-    }else{
-      alert((resp.data&&resp.data.message)||'取消失敗，請稍後再試');
-    }
-  }catch(e){
-    console.error(e);
-    alert('取消失敗，請稍後再試');
-  }finally{ hideing(); }
+    const data=await request('cancel',pid,item.id);
+    if(!(data.ok||data.success)){alert(data.message||'無法確認取消結果，請重新查詢。');return;}
+    clearRows();alert(data.message||'已取消該筆預約。');
+  }catch(e){report(e,true);return}finally{loading('')}
+  await queryByPid();
 }
-
-/* 綁定 */
-document.getElementById('btnQuery').onclick=queryByPid;
-$pid.addEventListener('keydown',e=>{ if(e.key==='Enter') queryByPid(); });
+btn.onclick=queryByPid;
+pidField.addEventListener('keydown',e=>{if(e.key==='Enter')queryByPid()});
 </script>
 </body>
 </html>
-
-
