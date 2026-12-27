@@ -22,6 +22,14 @@
 #emptyNotice::backdrop{background:rgba(20,35,52,.54)}
 #emptyNotice h2{color:#ae2525;font-size:1.4rem;font-weight:900;line-height:1.55;overflow-wrap:anywhere;margin:0 0 1.25rem}
 #emptyNotice button{width:100%;min-height:46px}
+#cancelPrompt{position:fixed;inset:0;z-index:99999;background:rgba(20,35,52,.54);display:grid;place-items:center}
+#cancelPrompt[hidden]{display:none!important}
+#cancelPrompt section{background:white;width:min(92vw,23rem);border-radius:16px;padding:1.5rem 1.15rem;text-align:center}
+#cancelPrompt h2,#cancelInfo{font-size:1.35rem;color:#ae2525;font-weight:900;line-height:1.5;margin:0}
+#cancelInfo{margin:.35rem 0 1.25rem;font-size:1.18rem}
+#cancelPrompt footer{display:flex;gap:.7rem}
+#cancelPrompt button{flex:1;min-height:46px;font-weight:700;padding:.5rem}
+#keepVisit{background:white;border:1px solid #8999ad;color:#344d68}
 </style>
 </head>
 <body>
@@ -43,6 +51,16 @@
 <div class="list-head"><div>日期</div><div>星期</div><div>診別</div><div>時間</div><div>姓名</div><div>號碼</div><div>操作</div></div>
 <div id="list"></div><div id="hint" class="text-muted mt-2 is-hidden">（僅顯示未取消的預約）</div>
 </div></div>
+<div id="cancelPrompt" hidden role="alertdialog" aria-modal="true" aria-labelledby="cancelTitle" aria-describedby="cancelInfo">
+<section>
+<h2 id="cancelTitle">確定要取消預約嗎？</h2>
+<p id="cancelInfo"></p>
+<footer>
+<button type="button" class="query-action-btn" id="keepVisit">保留預約</button>
+<button type="button" class="query-action-btn query-submit-btn" id="removeVisit">取消</button>
+</footer>
+</section>
+</div>
 <dialog id="emptyNotice" aria-labelledby="emptyTitle">
   <h2 id="emptyTitle">目前無預約資料</h2>
   <button id="noticeOK" autofocus type="button" class="query-action-btn query-submit-btn">確定</button>
@@ -152,8 +170,33 @@ async function queryByPid(showEmpty=true){
     if(!rows.length && showEmpty) errorPopup('目前無預約資料');
   }catch(e){report(e)}finally{loading('')}
 }
+function askCancel(item){
+  const box=el('cancelPrompt'),keep=el('keepVisit'),remove=el('removeVisit');
+  const previous=document.activeElement;
+  el('cancelInfo').textContent=item.date+'　'+item.slot;
+  return new Promise(resolve=>{
+    function finish(answer){
+      box.hidden=true;
+      box.onkeydown=keep.onclick=remove.onclick=null;
+      previous?.focus();
+      resolve(answer);
+    }
+    keep.onclick=()=>finish(false);
+    remove.onclick=()=>finish(true);
+    box.onkeydown=e=>{
+      if(e.key==='Escape'){e.preventDefault();finish(false);}
+      if(e.key==='Tab'){e.preventDefault();(document.activeElement===keep?remove:keep).focus();}
+    };
+    box.hidden=false;
+    keep.focus();
+  });
+}
 async function cancelBooking(item,pid){
-  if(busy||normalize(pidField.value)!==pid||!confirm('確認取消 '+item.date+' '+item.slot+' 的預約？'))return;
+  if(busy||normalize(pidField.value)!==pid)return;
+  busy=true;
+  const approved=await askCancel(item);
+  busy=false;
+  if(!approved||normalize(pidField.value)!==pid)return;
   loading('取消中，請稍候');
   try{
     const data=await request('cancel',pid,item.id);
