@@ -17,6 +17,11 @@
 .note-bubble.query-notice .notice-noon{background:#fff2df;color:#995015}
 .note-bubble.query-notice .notice-night{background:#e7f0fb;color:#245a9c}
 .note-bubble.query-notice .notice-appt{background:#f9e7ee;color:#a13768}
+#emptyNotice{border:0;border-radius:16px;width:min(90vw,22rem);padding:1.5rem;text-align:center}
+#emptyNotice.fallback{display:block;position:fixed;inset:0;margin:auto;height:fit-content;z-index:99999;box-shadow:0 0 0 100vmax rgba(20,35,52,.54);background:white}
+#emptyNotice::backdrop{background:rgba(20,35,52,.54)}
+#emptyNotice h2{color:#ae2525;font-size:1.4rem;font-weight:900;line-height:1.55;overflow-wrap:anywhere;margin:0 0 1.25rem}
+#emptyNotice button{width:100%;min-height:46px}
 </style>
 </head>
 <body>
@@ -38,6 +43,10 @@
 <div class="list-head"><div>日期</div><div>星期</div><div>診別</div><div>時間</div><div>姓名</div><div>號碼</div><div>操作</div></div>
 <div id="list"></div><div id="hint" class="text-muted mt-2 is-hidden">（僅顯示未取消的預約）</div>
 </div></div>
+<dialog id="emptyNotice" aria-labelledby="emptyTitle">
+  <h2 id="emptyTitle">目前無預約資料</h2>
+  <button id="noticeOK" autofocus type="button" class="query-action-btn query-submit-btn">確定</button>
+</dialog>
 <script>
 const API="https://script.google.com/macros/s/AKfycbyf-FRCdevaR-lFwSycTRz2wl3U5wqFlZBS7YX7ihaqbZ0bq2fZl93XGolvKcU2NXDE/exec";
 const RECAPTCHA_SITE_KEY="6LdqprArAAAAACpuAXemZUH3KNER1t1iw07YjGHu";
@@ -87,11 +96,26 @@ async function request(action,pid,id){
   if(!data||typeof data!=='object') throw Error('format');
   return data;
 }
+function errorPopup(message,focusPid=false){
+  const dialog=el('emptyNotice'),ok=el('noticeOK');
+  el('emptyTitle').textContent=message;
+  const native=typeof dialog.showModal==='function';
+  function finish(){
+    dialog.classList.remove('fallback');
+    dialog.removeAttribute('open');
+    if(focusPid) pidField.focus();
+  }
+  dialog.onclose=finish;
+  ok.onclick=()=>native?dialog.close():finish();
+  if(native){if(!dialog.open)dialog.showModal();}
+  else{dialog.classList.add('fallback');dialog.setAttribute('open','');}
+  ok.focus();
+}
 function report(e,cancel=false){
-  if(e.message==='verify') return alert('無法完成人機驗證，請重新整理頁面後再試。');
-  if(e.message==='robot') return alert('人機驗證未通過，請稍後再試。');
-  if(cancel) return alert('尚未確認取消結果，請重新查詢預約紀錄。');
-  alert(e.message==='format'?'查詢服務回傳異常，請聯絡診所。':'無法連線至查詢服務，請稍後再試。');
+  if(e.message==='verify') return errorPopup('無法完成人機驗證，請重新整理頁面後再試。');
+  if(e.message==='robot') return errorPopup('人機驗證未通過，請稍後再試。');
+  if(cancel) return errorPopup('尚未確認取消結果，請重新查詢預約紀錄。');
+  errorPopup(e.message==='format'?'查詢服務回傳異常，請聯絡診所。':'無法連線至查詢服務，請稍後再試。');
 }
 function appendRow(item,pid){
   const row=document.createElement('div');
@@ -110,20 +134,22 @@ function appendRow(item,pid){
   button.onclick=()=>{if(!button.disabled)cancelBooking(item,pid)};
   cell.appendChild(button);row.appendChild(cell);list.appendChild(row);
 }
-async function queryByPid(){
+async function queryByPid(showEmpty=true){
   if(busy)return;
   clearRows();
   const pid=normalize(pidField.value);
-  if(!/^[A-Z][12]\d{8}$/.test(pid)){alert('請輸入正確的身分證字號');pidField.focus();return;}
+  if(!/^[A-Z][12]\d{8}$/.test(pid)){errorPopup(pid?'身分證字號格式不正確，請重新輸入。':'尚未填寫身分證字號。',true);return;}
   loading('查詢中，請稍候');
   try{
     const data=await request('queryByPid',pid);
-    if(data.error||data.ok===false||!Array.isArray(data.items))throw Error('format');
+    if(data.error||data.ok===false)return errorPopup(data.message||'查詢未完成，請稍後再試。');
+    if(!Array.isArray(data.items))throw Error('format');
     const rows=data.items.filter(x=>!x.cancelled);
     rows.forEach(item=>appendRow(item,pid));
     if(!rows.length)list.innerHTML='<div class="text-muted">查無未取消預約</div>';
     el('hint').classList.toggle('is-hidden',!rows.length);
     result.classList.remove('is-hidden');
+    if(!rows.length && showEmpty) errorPopup('目前無預約資料');
   }catch(e){report(e)}finally{loading('')}
 }
 async function cancelBooking(item,pid){
@@ -131,12 +157,12 @@ async function cancelBooking(item,pid){
   loading('取消中，請稍候');
   try{
     const data=await request('cancel',pid,item.id);
-    if(!(data.ok||data.success)){alert(data.message||'無法確認取消結果，請重新查詢。');return;}
+    if(!(data.ok||data.success)){errorPopup(data.message||'無法確認取消結果，請重新查詢。');return;}
     clearRows();alert(data.message||'已取消該筆預約。');
   }catch(e){report(e,true);return}finally{loading('')}
-  await queryByPid();
+  await queryByPid(false);
 }
-btn.onclick=queryByPid;
+btn.onclick=()=>queryByPid();
 pidField.addEventListener('keydown',e=>{if(e.key==='Enter')queryByPid()});
 </script>
 </body>
