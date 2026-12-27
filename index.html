@@ -102,6 +102,18 @@
     padding:0 !important;
   }
 }
+#nowTime{order:-1;width:100%;font-size:clamp(1.22rem,4vw,1.5rem);font-weight:900;color:#213f61;line-height:1.5;white-space:normal}
+#nowTime strong,#visitDialog strong,#visitError{color:#ae2525}
+#nowTime strong{display:block;font-size:1.08rem}
+#days .day.unavailable{pointer-events:none;cursor:default}
+#days .unavailable .d{color:#767e87}
+#visitSummary,#visitDialog h2{font-size:1.22rem;font-weight:800;color:#214e74}
+#visitSummary{margin-top:1rem;line-height:1.6}
+#submitBtn:disabled{background:#687682!important;cursor:not-allowed;opacity:1}
+#visitDialog{border:0;border-radius:16px;padding:1.4rem;width:min(92vw,26rem);color:#233449}
+#visitDialog::backdrop{background:rgba(20,35,52,.54)}
+#visitDialog strong{display:block;font-size:1.35rem;margin:.75rem 0}
+#visitDialog button{width:100%;margin-top:.65rem;min-height:46px}
 </style>
 </head>
 <body>
@@ -122,7 +134,7 @@
     </div>
 
     <div class="rule-bar">
-      <span class="cal-range-note">（未顯示之日期代表尚未開放；無診別的日期代表當日無門診。）</span>
+      <span class="cal-range-note">請點選日期下方的診別。無診別的日期無法預約。</span>
       <span id="nowTime" class="nowtime"></span>
       <button class="rule-btn" id="openRules">開放預約日期規則</button>
     </div>
@@ -181,13 +193,24 @@
     <div class="mt-2">
       <label class="agree"><input id="agree" type="checkbox"/><span>我已閱讀並同意 <a href="#" id="showNotice">預約須知 *</a></span></label>
     </div>
+    <div id="visitSummary" aria-live="polite">請先選擇看診日期及診別</div>
+    <div id="visitError" role="alert"></div>
     <div class="form-actions mt-3">
-      <button id="submitBtn" class="action-btn primary-action-btn">送出預約</button>
+      <button id="submitBtn" disabled class="action-btn primary-action-btn">送出預約</button>
       <a class="action-btn query-link-btn" href="query.html">門診預約查詢/取消</a>
     </div>
   </div>
 </div>
 
+<dialog id="visitDialog" aria-labelledby="visitTitle" aria-describedby="compareToday compareVisit">
+  <h2 id="visitTitle">請確認看診日期</h2>
+  <div id="compareToday"></div>
+  <strong id="compareVisit"></strong>
+  <form method="dialog">
+    <button type="submit" class="btn btn-outline-secondary" value="back" autofocus>返回修改</button>
+    <button type="submit" class="action-btn primary-action-btn" value="yes">確認日期並送出預約</button>
+  </form>
+</dialog>
 <!-- 規則 Modal -->
 <div class="modal fade" id="rulesModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -393,24 +416,52 @@ const parseYmd=s=>{
 };
 const fmtMD=d=>`${d.getMonth()+1}/${d.getDate()}`;
 const fmtRangeDate=d=>`${fmtMD(d)}（${W[d.getDay()]}）`;
-const NOW=new Date(); 
-const TODAY_KEY=ymd(NOW);
+function taipeiToday(){return new Date(Date.now()+28800000).toISOString().slice(0,10);}
+const TODAY_KEY=taipeiToday();
+const NOW=parseYmd(TODAY_KEY);
 const TODAY_START=new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate());
 let WINDOW_MIN=null,WINDOW_MAX=null; 
 let currentCalendarDays={};
 
 /* 現在時間 */
-function fmtNowLabel(){
-  const d=new Date();
-  const w='日一二三四五六'[d.getDay()];
-  return `今天是 ${d.getMonth()+1}/${d.getDate()}（${w}）`;
+function fullDate(key){
+  const d=parseYmd(key);
+  return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日（星期'+W[d.getDay()]+'）';
 }
-(function bootNowTime(){
-  const el=document.getElementById('nowTime');
-  if(!el) return;
-  const tick=()=>{ el.textContent=fmtNowLabel(); };
-  tick(); setInterval(tick, 60*1000);
-})();
+function visitLabel(key,label){
+  const diff=(Date.parse(key)-Date.parse(taipeiToday()))/86400000;
+  return fullDate(key)+' '+label+'（'+diff+' 天後）';
+}
+function canPick(key,meta){
+  return !!meta && key>taipeiToday() && !meta.stop && meta.hasClinic!==false &&
+    !meta.closed && !meta.rest && !meta.off && (meta.slots||[]).some(s=>s.status==='open' && s.cap>0 && s.remain>0);
+}
+function validPick(key,label){
+  const m=currentCalendarDays[key];
+  return canPick(key,m) && m.slots.some(s=>s.status==='open' && s.cap>0 && s.remain>0 && slotLabel(s)===label);
+}
+function syncVisit(){
+  const d=$('date').value,s=$('slot').value,valid=validPick(d,s);
+  $('visitSummary').textContent=valid?'預約看診日：'+visitLabel(d,s):'請先選擇看診日期及診別';
+  $('submitBtn').disabled=submitting || !valid;
+}
+function updateToday(){
+  $('nowTime').innerHTML='今天是 '+fullDate(taipeiToday())+'<strong>當天無法線上預約，以下皆為未來門診。</strong>';
+  syncVisit();
+}
+function confirmVisit(d,s){
+  const dialog=$('visitDialog');
+  const today='今天是 '+fullDate(taipeiToday())+'，當天無法線上預約。';
+  const visit='看診日：'+visitLabel(d,s);
+  if(!dialog.showModal) return Promise.resolve(window.confirm(today+'\n'+visit+'\n確認送出預約？'));
+  $('compareToday').textContent=today;
+  $('compareVisit').textContent=visit;
+  dialog.returnValue='';
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});
+    dialog.showModal();
+  });
+}
 
 /* 遮罩 */
 const $mask = $('mask');
@@ -545,31 +596,6 @@ function visibleSlots(slots){
     .filter(({slot})=>slot.status!=='closed' && Number(slot.cap)>0);
 }
 
-function chooseDefaultSlot(slots){
-  const openSlots=(slots||[]).filter(s=>
-    s &&
-    s.status==='open' &&
-    Number(s.cap)>0
-  );
-
-  if(!openSlots.length) return null;
-  if(openSlots.length===1) return openSlots[0];
-
-  const appt=openSlots.find(s=>s.slot==='appt' || String(s.label||'').includes('約'));
-  if(appt) return appt;
-
-  const early=openSlots.find(s=>s.slot==='early' || String(s.label||'').includes('早'));
-  if(early) return early;
-
-  const noon=openSlots.find(s=>s.slot==='noon' || String(s.label||'').includes('午'));
-  if(noon) return noon;
-
-  const night=openSlots.find(s=>s.slot==='night' || String(s.label||'').includes('晚'));
-  if(night) return night;
-
-  return openSlots[0];
-}
-
 function hydrateRollingCalendar(dayMap){
   currentCalendarDays=dayMap;
   if(!WINDOW_MIN || !WINDOW_MAX){
@@ -602,7 +628,7 @@ function hydrateRollingCalendar(dayMap){
       inner+=`<div class="meta">${pills}</div>`;
     }
 
-    html+=`<div class="day clickable${isToday?' today':''}" data-ymd="${key}">${inner}</div>`;
+    html+=`<div class="day ${canPick(key,meta)?'clickable':'unavailable'}" aria-disabled="${!canPick(key,meta)}" data-ymd="${key}">${inner}</div>`;
   }
 
   const tail=(6-WINDOW_MAX.getDay()+7)%7;
@@ -610,19 +636,19 @@ function hydrateRollingCalendar(dayMap){
   $days.innerHTML=html;
 
   $days.querySelectorAll('.day.clickable').forEach(day=>{
-    day.addEventListener('click',()=>{
-      $days.querySelectorAll('.day.selected').forEach(x=>x.classList.remove('selected'));
-      $panel.querySelectorAll('.tile.selected').forEach(x=>x.classList.remove('selected'));
-      $('date').value='';
-      $('slot').value='';
+    day.addEventListener('click',event=>{
+      const key=day.dataset.ymd,meta=dayMap[key];
+      if(!canPick(key,meta)) return;
+      const pill=event.target.closest('.slot-choice');
+      const chosen=pill?meta.slots[Number(pill.dataset.index)]:null;
+      $days.querySelectorAll('.selected').forEach(x=>x.classList.remove('selected'));
       day.classList.add('selected');
-      const meta=dayMap[day.dataset.ymd]||{};
-      const defaultSlot=chooseDefaultSlot((meta.slots||[]));
-      openDay(day.dataset.ymd, meta, defaultSlot);
-      if(defaultSlot){
-        $('date').value=day.dataset.ymd;
-        $('slot').value=slotLabel(defaultSlot);
-      }
+      const valid=chosen && chosen.status==='open' && chosen.remain>0;
+      $('date').value=valid?key:'';
+      $('slot').value=valid?slotLabel(chosen):'';
+      $('visitError').textContent='';
+      openDay(key,meta,valid?chosen:null);
+      syncVisit();
       $panel.scrollIntoView({behavior:'smooth',block:'start'});
     });
   });
@@ -632,7 +658,7 @@ function hydrateRollingCalendar(dayMap){
 function openDay(dateYMD, meta, selectedSlot){
   const d=parseYmd(dateYMD);
   const slots=visibleSlots(meta?.slots).map(x=>x.slot);
-  let html = `<div class="head">${fmtMD(d)}（星期${W[d.getDay()]}）</div>`;
+  let html = `<div class="head">${visitLabel(dateYMD,selectedSlot?slotLabel(selectedSlot):"請選擇診別")}</div>`;
 
   if(meta?.stop===true){
     const closedType = meta.closedType === '休診' ? '休診' : '停診';
@@ -664,7 +690,7 @@ function openDay(dateYMD, meta, selectedSlot){
   $panel.innerHTML=html;
   $panel.style.display='block';
   $panel.querySelectorAll('.tile.selectable').forEach((tile,idx)=>{
-    const slot=slots[idx];
+    const slot=slots.find(s=>s.slot===tile.dataset.slot && slotLabel(s)===tile.dataset.label && s.status==='open');
     tile.addEventListener('click',()=>selectRow(tile, slot, meta));
   });
 }
@@ -685,6 +711,8 @@ function selectRow(row, slotData, meta){
   }
   $('date').value=row.dataset.date;
   $('slot').value=slotLabel(slotData);
+  $('visitError').textContent='';
+  syncVisit();
   openDay(row.dataset.date, meta, slotData);
   $panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -758,6 +786,9 @@ $('phone').addEventListener('input', e=>{
 
 /* 送出 */
 let submitting=false;
+updateToday();
+setInterval(updateToday,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateToday();});
 $('submitBtn').addEventListener('click',async(e)=>{
   e.preventDefault(); if(submitting) return;
   const d=($('date').value||'').trim(),
@@ -801,7 +832,11 @@ $('submitBtn').addEventListener('click',async(e)=>{
   if(!/^\d{10}$/.test(ph)){ alert('聯絡電話字數錯誤，請檢查後重試'); return; }
 
   try{
-    submitting=true; $('submitBtn').disabled=true; showMask('預約中，請稍候');
+    if(!validPick(d,s)) return;
+    submitting=true; $('submitBtn').disabled=true;
+    if(!await confirmVisit(d,s)) return;
+    if(!validPick(d,s) || $('date').value!==d || $('slot').value!==s) return;
+    showMask('預約中，請稍候');
     const recaptchaToken=await getRecaptchaToken(); $('g-recaptcha-response').value=recaptchaToken;
 
     const params={
@@ -822,7 +857,19 @@ $('submitBtn').addEventListener('click',async(e)=>{
     }
 
     const r=await axios.get(API,{params:withClient(params)});
-    if(!r.data?.ok){ alert(r.data?.message||'送出失敗，請稍後再試一次'); return; }
+    if(!r.data?.ok){
+      if(['stopped','closed','full','out_of_window'].includes(r.data?.error)){
+        $('date').value=$('slot').value='';
+        $panel.innerHTML='';
+        $('visitError').textContent=r.data.message||'此門診已無法預約，請重新選擇。';
+        alert($('visitError').textContent);
+        currentCalendarDays={};
+        $days.innerHTML='';
+        await bootRollingCalendar();
+        $days.scrollIntoView({block:'center'});
+      }else alert(r.data?.message||'送出失敗，請稍後再試一次');
+      return;
+    }
     const idFromApi=r?.data?.id||r?.data?.Id||r?.data?.bookingId||r?.data?.data?.id;
     const receipt=r?.data?.receipt||r?.data?.rcpt||'';
     try{ if(receipt&&idFromApi) sessionStorage.setItem('rcpt:'+String(idFromApi),String(receipt));
@@ -841,7 +888,7 @@ $('submitBtn').addEventListener('click',async(e)=>{
     successUrl.searchParams.set('cipher',aesEnc({id:idFromApi,receipt}));
     location.assign(successUrl.href);
   }catch(err){ console.error(err); alert('送出失敗，請稍後再試'); }
-  finally{ submitting=false; $('submitBtn').disabled=false; hideMask(); }
+  finally{ submitting=false; syncVisit(); hideMask(); }
 });
 
 /* Modal 綁定 */
@@ -911,7 +958,6 @@ async function bootRollingCalendar(){
 </script>
 </body>
 </html>
-
 
 
 
