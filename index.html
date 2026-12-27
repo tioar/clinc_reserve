@@ -102,9 +102,10 @@
     padding:0 !important;
   }
 }
-#nowTime{order:-1;width:100%;font-size:clamp(1.22rem,4vw,1.5rem);font-weight:900;color:#213f61;line-height:1.5;white-space:normal}
+#nowTime{display:block;width:100%;margin:0 0 .65rem;font-size:clamp(1.0625rem,4.7vw,1.3125rem);font-weight:900;color:#213f61;line-height:1.5;white-space:normal}
 #nowTime strong,#visitDialog strong,#visitError{color:#ae2525}
-#nowTime strong{display:block;font-size:1.08rem}
+#nowTime strong{display:block;font-size:clamp(.9375rem,4vw,1rem);font-weight:800}
+.cal-head .cal-title #calTitle{display:block;font-size:.875rem!important;line-height:1.5;font-weight:700}
 #days .day.unavailable{pointer-events:none;cursor:default}
 #days .unavailable .d{color:#767e87}
 #visitSummary,#visitDialog h2{font-size:1.22rem;font-weight:800;color:#214e74}
@@ -134,6 +135,7 @@
   <div class="page-head"><div class="logo">＋</div><h1>陳萬龍診所門診線上預約</h1></div>
 
   <div class="cardish">
+    <div id="nowTime" class="nowtime"></div>
     <div class="cal-head">
       <div class="cal-title">
         <span class="title-text" id="calTitle">—</span>
@@ -142,7 +144,6 @@
 
     <div class="rule-bar">
       <span class="cal-range-note">請點選日期下方的診別。無診別的日期無法預約。</span>
-      <span id="nowTime" class="nowtime"></span>
       <button class="rule-btn" id="openRules">開放預約日期規則</button>
     </div>
 
@@ -453,7 +454,7 @@ function syncVisit(){
   $('submitBtn').disabled=submitting || !valid;
 }
 function updateToday(){
-  $('nowTime').innerHTML='今天是 '+fullDate(taipeiToday())+'<strong>當天無法線上預約，以下皆為未來門診。</strong>';
+  $('nowTime').innerHTML='今天是 '+fullDate(taipeiToday())+'<strong>當天無法線上預約。</strong>';
   syncVisit();
 }
 function confirmVisit(d,s){
@@ -470,7 +471,7 @@ function confirmVisit(d,s){
   $('compareToday').textContent=when;
   $('visitMD').textContent=visit;
   $('visitSlot').textContent=s;
-  dialog.querySelector('[value="yes"]').textContent='確認預約 '+fmtMD(date);
+  dialog.querySelector('[value="yes"]').textContent='確認預約';
   dialog.returnValue='';
   return new Promise(resolve=>{
     dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});
