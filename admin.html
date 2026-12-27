@@ -184,6 +184,23 @@
       </div>
 
       <div class="card mb-4 p-3">
+        <h5 class="fw-bold mb-3">週一門診預約</h5>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <div class="form-check form-switch mb-0">
+            <input id="fridayOn" type="checkbox" role="switch" class="form-check-input" disabled>
+            <label for="fridayOn" class="form-check-label">週五截止開關</label>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label for="fridayTime" class="text-nowrap">週五截止時間</label>
+            <input class="form-control" style="width:9rem" id="fridayTime" type="time" step="60" required disabled>
+          </div>
+          <button type="button" id="saveFriday" class="btn btn-main" disabled>套用週五設定</button>
+        </div>
+        <div id="fridayStatus" role="status" class="small-note mt-2"></div>
+        <div class="small-note mt-1">依台灣時間計算。使用預設區間時，關閉開關會恢復週五全天 D+4。此設定不影響週六開診或取消預約。</div>
+      </div>
+
+      <div class="card mb-4 p-3">
         <h5 class="mb-2 fw-bold">每週規則（daily_limit）</h5>
         <div class="table-responsive">
           <table class="table align-middle" id="tblDaily">
@@ -373,7 +390,7 @@
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script>
 /* ===== API 與共用 ===== */
-const API = "https://script.google.com/macros/s/AKfycbyxTrB2LG6VYjZBPDpNVBhXsBdk8tceOdsX7E49yXCvZWlv9lkKSsAmeZyABea7oBtk/exec";
+const API = "https://script.google.com/macros/s/AKfycbyf-FRCdevaR-lFwSycTRz2wl3U5wqFlZBS7YX7ihaqbZ0bq2fZl93XGolvKcU2NXDE/exec";
 let ADMIN_TOKEN = sessionStorage.getItem('ADMIN_TOKEN')||"";
 
 function getClientId(){
@@ -646,15 +663,66 @@ btnWinSet.onclick=async ()=>{
 };
 customWindowSwitch.onchange=()=>btnWinSet.click();
 
+const friOn=document.getElementById('fridayOn'), friTime=document.getElementById('fridayTime'),
+      friSave=document.getElementById('saveFriday'), friStatus=document.getElementById('fridayStatus');
+let friBusy=false, friSeq=0;
+function fridayControls(ready){
+  friSave.disabled=friOn.disabled=!ready;
+  friTime.disabled=!ready || !friOn.checked;
+}
+function renderFriday(data){
+  const o=asObj(data);
+  if(typeof o.fridayOn!=='boolean'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(o.fridayTime)){
+    fridayControls(false);
+    friStatus.textContent='無法讀取週五設定，請確認已部署新版預約 GAS。';
+    return;
+  }
+  friOn.checked=o.fridayOn;
+  friTime.value=o.fridayTime;
+  fridayControls(true);
+  friStatus.textContent=o.fridayOn?'已啟用。週五 '+o.fridayTime+' 起停止新增下週一的預約。':'已關閉。週五依原有預約區間辦理。';
+}
+friOn.onchange=friTime.oninput=()=>{
+  fridayControls(true);
+  friStatus.textContent='尚未儲存，請按「套用週五設定」。';
+};
+friSave.onclick=async()=>{
+  if(friBusy || (friOn.checked && !friTime.reportValidity())) return;
+  friBusy=true;
+  ++friSeq;
+  const params={fridayOn:friOn.checked?'YES':'NO',fridayTime:friTime.value||'17:00'};
+  fridayControls(false);
+  friStatus.textContent='儲存中…';
+  try{
+    const o=asObj(await adminCall('adminFridaySet',params));
+    if(o.fridayOn!==(params.fridayOn==='YES') || o.fridayTime!==params.fridayTime) throw Error('save');
+    renderFriday(o);
+    showWindowSummary(o);
+  }catch(e){
+    fridayControls(true);
+    friStatus.textContent='無法確認儲存結果，請重新載入預約設定確認。';
+  }finally{friBusy=false;}
+};
 async function loadWindow(){
-  const r=await adminCall('adminWindow');
-  applyWindowInfo(r);
+  if(friBusy) return;
+  const seq=++friSeq;
+  fridayControls(false);
+  friStatus.textContent='讀取中…';
+  try{
+    const r=await adminCall('adminWindow');
+    if(seq!==friSeq) return;
+    applyWindowInfo(r);
+    renderFriday(r);
+  }catch(e){if(seq===friSeq) friStatus.textContent='讀取失敗，請重新開啟預約設定。';}
 }
 function applyWindowInfo(o){
   o = asObj(o);
   winStart.value=o.start!=null?o.start:2;
   winEnd.value=o.end!=null?o.end:14;
   customWindowSwitch.checked=!!o.custom;
+  showWindowSummary(o);
+}
+function showWindowSummary(o){
   winInfo.textContent = `目前視窗：D+${o.start}（${o.startDate}） ～ D+${o.end}（${o.endDate}）${o.custom?'｜自訂啟用':''}`;
 }
 
@@ -1042,4 +1110,3 @@ if(ADMIN_TOKEN){ showApp(); } else { showLogin(); }
 </script>
 </body>
 </html>
-
