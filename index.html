@@ -112,7 +112,14 @@
 #submitBtn:disabled{background:#687682!important;cursor:not-allowed;opacity:1}
 #visitDialog{border:0;border-radius:16px;padding:1.4rem;width:min(92vw,26rem);color:#233449}
 #visitDialog::backdrop{background:rgba(20,35,52,.54)}
-#visitDialog strong{display:block;font-size:1.35rem;margin:.75rem 0}
+#visitDialog{text-align:center;padding:1.25rem}
+#visitDialog #visitTitle{font-size:1rem;color:#536378;font-weight:600;margin:0 0 .65rem}
+#visitDialog #compareToday{font-size:clamp(1.6rem,7.5vw,2rem);font-weight:900;line-height:1.35;color:#ae2525}
+#visitDialog #compareVisit{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3rem .6rem;font-size:clamp(1.2rem,5.4vw,1.5rem);color:#213f61;margin:.35rem 0 1.15rem}
+#visitDialog #compareVisit span{white-space:nowrap}
+#visitDialog form{display:grid;grid-template-columns:2fr 3fr;gap:.65rem}
+#visitDialog form button{margin:0;padding:.6rem .25rem;font-size:1rem;font-weight:700;line-height:1.4;min-width:0;height:auto}
+#visitDialog button[value="back"]{border:1px solid #8999ad;color:#344d68;background:#fff}
 #visitDialog button{width:100%;margin-top:.65rem;min-height:46px}
 </style>
 </head>
@@ -203,12 +210,12 @@
 </div>
 
 <dialog id="visitDialog" aria-labelledby="visitTitle" aria-describedby="compareToday compareVisit">
-  <h2 id="visitTitle">請確認看診日期</h2>
+  <h2 id="visitTitle">確認看診日期</h2>
   <div id="compareToday"></div>
-  <strong id="compareVisit"></strong>
+  <strong id="compareVisit"><span id="visitMD"></span><span id="visitSlot"></span></strong>
   <form method="dialog">
-    <button type="submit" class="btn btn-outline-secondary" value="back" autofocus>返回修改</button>
-    <button type="submit" class="action-btn primary-action-btn" value="yes">確認日期並送出預約</button>
+    <button type="submit" class="btn btn-outline-secondary" value="back" autofocus>重選日期</button>
+    <button type="submit" class="action-btn primary-action-btn" value="yes">確認預約</button>
   </form>
 </dialog>
 <!-- 規則 Modal -->
@@ -451,11 +458,19 @@ function updateToday(){
 }
 function confirmVisit(d,s){
   const dialog=$('visitDialog');
-  const today='今天是 '+fullDate(taipeiToday())+'，當天無法線上預約。';
-  const visit='看診日：'+visitLabel(d,s);
-  if(!dialog.showModal) return Promise.resolve(window.confirm(today+'\n'+visit+'\n確認送出預約？'));
-  $('compareToday').textContent=today;
-  $('compareVisit').textContent=visit;
+  const date=parseYmd(d);
+  const diff=(Date.parse(d)-Date.parse(taipeiToday()))/86400000;
+  if(!(diff>0)) return Promise.resolve(false);
+  const md=(date.getMonth()+1)+'月'+date.getDate()+'日';
+  const when=diff+' 天後看診';
+  const title='今天是 '+fmtMD(parseYmd(taipeiToday()))+'，當天無法預約';
+  const visit=md+'（週'+W[date.getDay()]+'）';
+  if(!dialog.showModal) return Promise.resolve(window.confirm(title+'\n'+when+'\n'+visit+' '+s+'\n確認預約？'));
+  $('visitTitle').textContent=title;
+  $('compareToday').textContent=when;
+  $('visitMD').textContent=visit;
+  $('visitSlot').textContent=s;
+  dialog.querySelector('[value="yes"]').textContent='確認預約 '+fmtMD(date);
   dialog.returnValue='';
   return new Promise(resolve=>{
     dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});
@@ -640,7 +655,9 @@ function hydrateRollingCalendar(dayMap){
       const key=day.dataset.ymd,meta=dayMap[key];
       if(!canPick(key,meta)) return;
       const pill=event.target.closest('.slot-choice');
-      const chosen=pill?meta.slots[Number(pill.dataset.index)]:null;
+      const displayed=visibleSlots(meta.slots);
+      const chosen=pill ? meta.slots[Number(pill.dataset.index)]
+                        : (displayed.length===1 ? displayed[0].slot : null);
       $days.querySelectorAll('.selected').forEach(x=>x.classList.remove('selected'));
       day.classList.add('selected');
       const valid=chosen && chosen.status==='open' && chosen.remain>0;
@@ -834,7 +851,7 @@ $('submitBtn').addEventListener('click',async(e)=>{
   try{
     if(!validPick(d,s)) return;
     submitting=true; $('submitBtn').disabled=true;
-    if(!await confirmVisit(d,s)) return;
+    if(!await confirmVisit(d,s)){ $days.scrollIntoView({block:'center'}); return; }
     if(!validPick(d,s) || $('date').value!==d || $('slot').value!==s) return;
     showMask('預約中，請稍候');
     const recaptchaToken=await getRecaptchaToken(); $('g-recaptcha-response').value=recaptchaToken;
