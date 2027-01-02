@@ -85,7 +85,7 @@ function guessTime(slot){
   if(slot.includes('早')) return '08:30~11:30';
   if(slot.includes('午')) return '14:00~17:00';
   if(slot.includes('晚')) return '17:30~20:30';
-  if(slot.includes('約')) return '09:00~12:00';
+  if(slot.includes('約')) return '時段未提供，請洽診所確認';
   return '';
 }
 function slotClass(slot){
