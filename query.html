@@ -140,7 +140,7 @@ function appendRow(item,pid){
   const slot=String(item.slot||'');
   const key=slot.includes('早')?'early':slot.includes('午')?'noon':slot.includes('晚')?'night':slot.includes('約診')?'appt':'';
   row.className='list-row'+(key?' row-'+key:'');
-  const times={early:'08:30~11:30',noon:'14:00~17:00',night:'17:30~20:30',appt:'09:00~12:00'};
+  const times={early:'08:30~11:30',noon:'14:00~17:00',night:'17:30~20:30',appt:'時段未提供，請洽診所確認'};
   const weekday='日一二三四五六'[new Date(item.date+'T00:00:00Z').getUTCDay()];
   for(const value of [item.date,'週'+(weekday||'-'),slot,item.time||times[key],item.name,item.num??item.number??item.no??item.No]){
     const cell=document.createElement('div');
