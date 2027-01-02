@@ -66,7 +66,7 @@
   <button id="noticeOK" autofocus type="button" class="query-action-btn query-submit-btn">確定</button>
 </dialog>
 <script>
-const API="https://script.google.com/macros/s/AKfycbyWZpM1ywmggLTNFiQ2v40cud1BjesjHgf2GDagykhI_r2d-gpPPpOcClYUQpn0XKM/exec";
+const API="https://script.google.com/macros/s/AKfycbzGAXsGC-Ln4zDcta_ozV2Bn1-aUE3swhYwNZQXj3xhKE2mGG00flbnsOAMiFDJXu-4/exec";
 const RECAPTCHA_SITE_KEY="6LdqprArAAAAACpuAXemZUH3KNER1t1iw07YjGHu";
 const el=id=>document.getElementById(id);
 const pidField=el('pid'),list=el('list'),result=el('result'),btn=el('btnQuery');
@@ -140,9 +140,9 @@ function appendRow(item,pid){
   const slot=String(item.slot||'');
   const key=slot.includes('早')?'early':slot.includes('午')?'noon':slot.includes('晚')?'night':slot.includes('約診')?'appt':'';
   row.className='list-row'+(key?' row-'+key:'');
-  const times={early:'08:30~11:30',noon:'14:00~17:00',night:'17:30~20:30',appt:'時段未提供，請洽診所確認'};
+
   const weekday='日一二三四五六'[new Date(item.date+'T00:00:00Z').getUTCDay()];
-  for(const value of [item.date,'週'+(weekday||'-'),slot,item.time||times[key],item.name,item.num??item.number??item.no??item.No]){
+  for(const value of [item.date,'週'+(weekday||'-'),slot,item.time||'時段未提供，請洽診所確認',item.name,item.num??item.number??item.no??item.No]){
     const cell=document.createElement('div');
     cell.textContent=value??'-';row.appendChild(cell);
   }
