@@ -52,7 +52,7 @@
 
 <script>
 /* ===== 常數（正式模式會用到） ===== */
-const API = "https://script.google.com/macros/s/AKfycbyWZpM1ywmggLTNFiQ2v40cud1BjesjHgf2GDagykhI_r2d-gpPPpOcClYUQpn0XKM/exec";
+const API = "https://script.google.com/macros/s/AKfycbzGAXsGC-Ln4zDcta_ozV2Bn1-aUE3swhYwNZQXj3xhKE2mGG00flbnsOAMiFDJXu-4/exec";
 const AES_KEY = "A2x5fT9qR7nC1vB8mK3pZ6sD4uH0yW2j";
 
 function getClientId(){
@@ -80,14 +80,7 @@ function ymdNorm(input){
 function fmtDisplayYmd(ymd){
   return String(ymd || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1/$2/$3');
 }
-function guessTime(slot){
-  if(!slot) return '';
-  if(slot.includes('早')) return '08:30~11:30';
-  if(slot.includes('午')) return '14:00~17:00';
-  if(slot.includes('晚')) return '17:30~20:30';
-  if(slot.includes('約')) return '時段未提供，請洽診所確認';
-  return '';
-}
+function guessTime(slot){ return slot ? '時段未提供，請洽診所確認' : ''; }
 function slotClass(slot){
   if(!slot) return '';
   if(slot.includes('早')) return 'slot-early';
