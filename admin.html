@@ -203,19 +203,19 @@
       <div class="card mb-4 p-3">
         <h5 class="mb-2 fw-bold">每週規則（daily_limit）</h5>
         <div class="table-responsive">
-          <table class="table align-middle" id="tblDaily">
+          <div class="small-note mb-2">約診上限與時段僅供查看，請到 Google 試算表 daily_limit 的 J、K 欄修改。儲存按鈕只更新早、午、晚診與號碼設定。</div><table class="table align-middle" id="tblDaily" style="min-width:1460px">
             <colgroup>
               <col class="col-w-120">
               <col class="col-w-80"><col class="col-w-80"><col class="col-w-80">
               <col class="col-w-200"><col class="col-w-200"><col class="col-w-200">
               <col class="col-w-96"><col class="col-w-96"><col class="col-w-96">
-            </colgroup>
+            <col style="width:200px"><col style="width:96px"></colgroup>
             <thead>
               <tr>
                 <th>星期</th>
                 <th>早診上限</th><th>午診上限</th><th>晚診上限</th>
                 <th>早診時間</th><th>午診時間</th><th>晚診時間</th>
-                <th>起始號碼</th><th>間隔位數</th><th>操作</th>
+                <th>起始號碼</th><th>間隔位數</th><th>約診上限</th><th>約診時段</th><th>操作</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -390,7 +390,7 @@
 <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script>
 /* ===== API 與共用 ===== */
-const API = "https://script.google.com/macros/s/AKfycbyWZpM1ywmggLTNFiQ2v40cud1BjesjHgf2GDagykhI_r2d-gpPPpOcClYUQpn0XKM/exec";
+const API = "https://script.google.com/macros/s/AKfycbzGAXsGC-Ln4zDcta_ozV2Bn1-aUE3swhYwNZQXj3xhKE2mGG00flbnsOAMiFDJXu-4/exec";
 let ADMIN_TOKEN = sessionStorage.getItem('ADMIN_TOKEN')||"";
 
 function getClientId(){
@@ -739,7 +739,7 @@ flagWeekSwitch.onchange=async()=>{
 async function loadDaily(){
   const arr=asArr(await adminCall('dailyGet'));
   const tb=document.querySelector('#tblDaily tbody'); tb.innerHTML='';
-  arr.forEach(x=>{
+  arr.filter(x=>x.weekdayZh).forEach(x=>{
     const tr=document.createElement('tr');
     tr.innerHTML=`
       <td>星期${x.weekdayZh||''} <div class="small text-muted">${x.weekdayEn||''}</div></td>
@@ -751,7 +751,10 @@ async function loadDaily(){
       <td><input class="form-control form-control-sm" id="dTLt-${x.row}" value="${x.timeL||''}"></td>
       <td><input class="form-control form-control-sm text-center" id="dST-${x.row}" type="number" value="${x.startNo||1}" min="1"></td>
       <td><input class="form-control form-control-sm text-center" id="dSP-${x.row}" type="number" value="${x.step||1}" min="1"></td>
+      <td class="weekly-cap"></td><td class="weekly-time"></td>
       <td><button class="btn btn-sm btn-main" onclick="saveDaily('${x.weekdayEn}','${x.row}')">儲存</button></td>`;
+    tr.querySelector('.weekly-cap').textContent=String(x.limitA ?? '—');
+    tr.querySelector('.weekly-time').textContent=x.timeA || '—';
     tb.appendChild(tr);
   });
 }
